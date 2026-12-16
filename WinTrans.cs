@@ -46,21 +46,92 @@ namespace WinTrans {
  }
  class FormMain:Form {
   Report report; Button save,apply; Label status=new Label(), details=new Label(); bool local; TextBox output=new TextBox(); ComboBox adapters=new ComboBox(); CheckBox changeNet=new CheckBox(),changeGroup=new CheckBox(); RadioButton dhcp=new RadioButton(),fixedIp=new RadioButton(); TextBox ip=new TextBox(),mask=new TextBox(),gateway=new TextBox(),dns=new TextBox(),group=new TextBox(); List<NetworkInfo> current=new List<NetworkInfo>();
-  Button Button(string text, EventHandler action) { var b=new Button{Text=text,AutoSize=true,Margin=new Padding(5)}; b.Click+=action; return b; }
-  public FormMain() { Text="WinTrans — Windows · "+Environment.MachineName+""; Width=1050; Height=780; MinimumSize=new Size(780,600); StartPosition=FormStartPosition.CenterScreen;
-   var tabs=new TabControl{Dock=DockStyle.Fill}; Controls.Add(tabs);
+  Panel home=new Panel(), results=new Panel(), applyTab=new Panel();
+  FlowLayoutPanel menu=new FlowLayoutPanel();
+  Label title=new Label();
+  Color blue=Color.FromArgb(15,79,201);
+  Button Button(string text, EventHandler action) {
+   var b=new Button{Text=text,AutoSize=true,Margin=new Padding(4),Padding=new Padding(10,5,10,5),
+    FlatStyle=FlatStyle.Flat,BackColor=Color.White,ForeColor=blue,Cursor=Cursors.Hand};
+   b.FlatAppearance.BorderColor=Color.FromArgb(200,215,235);
+   b.Click+=action;
+   return b;
+  }
+  Button Primary(string text,EventHandler action){
+   var b=Button(text,action);
+   b.BackColor=blue; b.ForeColor=Color.White; b.FlatAppearance.BorderSize=0;
+   return b;
+  }
+  Label Heading(string text){
+   return new Label{Text=text,AutoSize=true,Font=new Font("Segoe UI",17,FontStyle.Bold),Margin=new Padding(4,8,4,10)};
+  }
+  void Page(Panel page){
+   foreach(var panel in new[]{home,results,applyTab}) panel.Visible=panel==page;
+   page.BringToFront();
+   if(page==applyTab) RefreshAdapters();
+  }
+  bool fromReport;
+  void Configure(){
+   fromReport=results.Visible;
+   if(!fromReport){group.Clear(); ip.Clear(); mask.Clear(); gateway.Clear(); dns.Clear(); dhcp.Checked=true;}
+   else group.Text=report.EnDominio?"":report.GrupoODominio;
+   changeNet.Checked=changeGroup.Checked=false;
+   Page(applyTab);
+  }
+  public FormMain() {
+   Text="WinTrans  ·  "+Environment.MachineName;
+   Font=new Font("Segoe UI",10); ForeColor=Color.FromArgb(22,42,76);
+   BackColor=Color.FromArgb(244,248,253);
+   Width=980; Height=720; MinimumSize=new Size(780,600); StartPosition=FormStartPosition.CenterScreen;
    Icon=System.Drawing.Icon.ExtractAssociatedIcon(typeof(FormMain).Assembly.Location);
-   var header=new PictureBox{Dock=DockStyle.Top,Height=72,BackColor=Color.White,SizeMode=PictureBoxSizeMode.Zoom};
+   var header=new PictureBox{Dock=DockStyle.Top,Height=68,BackColor=Color.White,SizeMode=PictureBoxSizeMode.Zoom};
    using(var stream=typeof(FormMain).Assembly.GetManifestResourceStream("Logo.png"))
    using(var image=Image.FromStream(stream)) header.Image=new Bitmap(image);
    header.Disposed+=(s,e)=>header.Image.Dispose();
-   Controls.Add(header);
-   var reportTab=new TabPage("Analizar y guardar"); var applyTab=new TabPage("Configurar este equipo"); tabs.TabPages.Add(reportTab); tabs.TabPages.Add(applyTab);
-   var bar=new FlowLayoutPanel{Dock=DockStyle.Top,Height=46,WrapContents=false}; bar.Controls.Add(Button("Analizar equipo",(s,e)=>Analyze())); bar.Controls.Add(Button("Abrir informe JSON",(s,e)=>Open())); save=Button("Guardar JSON y TXT",(s,e)=>Save()); save.Enabled=false; bar.Controls.Add(save); status.Dock=DockStyle.Top; status.Height=48; status.Padding=new Padding(8); status.BackColor=Color.AliceBlue; status.Text="Analiza este PC para ver su estado o abre un JSON para consultar otro equipo."; reportTab.Controls.Add(output); reportTab.Controls.Add(status); reportTab.Controls.Add(bar); output.Multiline=true; output.ReadOnly=true; output.ScrollBars=ScrollBars.Vertical; output.WordWrap=true; output.Dock=DockStyle.Fill; output.Font=new Font("Consolas",9); output.Text="Para cambiar la red o el grupo de trabajo, entra en «Configurar este equipo».\r\nPuedes hacerlo sin informe. El análisis solo lee datos y no copia archivos.";
+   var body=new Panel{Dock=DockStyle.Fill};
+   Controls.Add(body); Controls.Add(header);
+   foreach(var page in new[]{home,results,applyTab}){
+    page.Dock=DockStyle.Fill; page.Padding=new Padding(20,12,20,20); body.Controls.Add(page);
+   }
+   var choices=new FlowLayoutPanel{AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,FlowDirection=FlowDirection.TopDown,WrapContents=false};
+   home.AutoScroll=true; home.Controls.Add(choices);
+   EventHandler center=(s,e)=>choices.Location=new Point(Math.Max(20,(home.ClientSize.Width-choices.Width)/2),Math.Max(12,(home.ClientSize.Height-choices.Height)/2-12));
+   home.Resize+=center; choices.SizeChanged+=center;
+   choices.Controls.Add(Heading("¿Qué quieres hacer?"));
+   var analyze=Primary("Analizar este equipo",(s,e)=>Analyze());
+   var open=Button("Abrir un informe guardado",(s,e)=>Open());
+   var configure=Button("Configurar este equipo",(s,e)=>Configure());
+   var hints=new[]{"Empieza aquí para ver la red, las carpetas y los programas de este PC.",
+    "Consulta el archivo JSON que guardaste en este equipo o en un USB.",
+    "Cambia la IP, los DNS o el grupo de trabajo. Requiere administrador."};
+   int i=0;
+   foreach(var b in new[]{analyze,open,configure}){
+    b.MinimumSize=new Size(522,46); b.Font=new Font(Font,FontStyle.Bold);
+    choices.Controls.Add(b);
+    choices.Controls.Add(new Label{Text=hints[i++],AutoSize=true,MaximumSize=new Size(520,0),Margin=new Padding(6,2,4,18)});
+   }
+   choices.Controls.Add(new Label{AutoSize=true,Text="Analizar o abrir un informe no cambia ajustes ni copia archivos.",ForeColor=Color.SlateGray});
+   var bar=new FlowLayoutPanel{Dock=DockStyle.Top,Height=54,WrapContents=false,AutoScroll=true};
+   bar.Controls.Add(Button("‹  Inicio",(s,e)=>Page(home)));
+   save=Primary("Guardar informe…",(s,e)=>Save()); bar.Controls.Add(save);
+   bar.Controls.Add(Button("Configurar este equipo",(s,e)=>Configure()));
+   status.Dock=DockStyle.Top; status.Height=62; status.Padding=new Padding(5,2,0,0);
+   menu.Dock=DockStyle.Left; menu.Width=224; menu.AutoScroll=true;
+   menu.FlowDirection=FlowDirection.TopDown; menu.WrapContents=false;
+   output.Multiline=true; output.ReadOnly=true; output.ScrollBars=ScrollBars.Vertical;
+   output.Dock=DockStyle.Fill; output.Font=new Font("Segoe UI",11);
+   output.BorderStyle=BorderStyle.None; output.BackColor=Color.White; output.ForeColor=ForeColor;
+   var card=new Panel{Dock=DockStyle.Fill,BackColor=Color.White,Padding=new Padding(18)};
+   title.Dock=DockStyle.Top; title.Height=40; title.Font=new Font("Segoe UI",14,FontStyle.Bold);
+   card.Controls.Add(output); card.Controls.Add(title);
+   results.Controls.Add(card); results.Controls.Add(menu); results.Controls.Add(status); results.Controls.Add(bar);
+   Page(home);
    var p=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.TopDown,WrapContents=false,AutoScroll=true,Padding=new Padding(12)}; applyTab.Controls.Add(p);
+   p.Controls.Add(Button("‹  Volver",(s,e)=>Page(fromReport?results:home)));
+   p.Controls.Add(Heading("Configurar este equipo"));
    p.Controls.Add(new Label{Text="Destino: "+Environment.MachineName+"   ·   "+(Data.Admin()?"Administrador":"Para aplicar, abre WinTrans como administrador.")+"",AutoSize=true});
    changeNet.Text="Modificar configuración IPv4 y DNS"; changeNet.AutoSize=true;p.Controls.Add(changeNet);
-   var line=new FlowLayoutPanel{AutoSize=true}; line.Controls.Add(new Label{Text="Adaptador de este equipo:",AutoSize=true,Margin=new Padding(3,8,3,3)}); adapters.Width=480; adapters.DropDownStyle=ComboBoxStyle.DropDownList; line.Controls.Add(adapters); line.Controls.Add(Button("Actualizar adaptadores",(s,e)=>RefreshAdapters())); p.Controls.Add(line);
+   var line=new FlowLayoutPanel{AutoSize=true}; line.Controls.Add(new Label{Text="Adaptador de este equipo:",AutoSize=true,Margin=new Padding(3,8,3,3)}); adapters.Width=310; adapters.DropDownStyle=ComboBoxStyle.DropDownList; line.Controls.Add(adapters); line.Controls.Add(Button("Actualizar adaptadores",(s,e)=>RefreshAdapters())); p.Controls.Add(line);
    details.AutoSize=true; details.MaximumSize=new Size(680,0); details.Margin=new Padding(6); p.Controls.Add(details);
    adapters.SelectedIndexChanged+=(s,e)=>Describe();
    var radios=new FlowLayoutPanel{AutoSize=true}; dhcp.Text="DHCP automático (IP y DNS)"; dhcp.AutoSize=true; dhcp.Checked=true; fixedIp.Text="IP fija (introducir manualmente)"; fixedIp.AutoSize=true; radios.Controls.Add(dhcp);radios.Controls.Add(fixedIp);p.Controls.Add(radios);
@@ -68,30 +139,63 @@ namespace WinTrans {
    fields.Controls.Add(new Label{Text="La IP del informe nunca se rellena automáticamente. Comprueba que la nueva dirección esté libre.",AutoSize=true});
    changeGroup.Text="Cambiar grupo de trabajo";changeGroup.AutoSize=true;p.Controls.Add(changeGroup);p.Controls.Add(Field("Grupo de trabajo:",group));
    p.Controls.Add(new Label{Text="Requiere administrador. Cambiar el grupo requiere reiniciar. No se modifica la pertenencia a dominios.",AutoSize=true});
-   apply=Button("Revisar cambios…",(s,e)=>Apply()); p.Controls.Add(apply);
+   apply=Primary("Revisar cambios…",(s,e)=>Apply()); p.Controls.Add(apply);
    EventHandler update=(s,e)=>{
-    line.Visible=details.Visible=radios.Visible=changeNet.Checked;
+    line.Visible=changeNet.Checked;
+    details.Visible=changeNet.Checked;
+    radios.Visible=changeNet.Checked;
     fields.Visible=changeNet.Checked && fixedIp.Checked;
     group.Parent.Visible=changeGroup.Checked;
-    apply.Enabled=changeGroup.Checked || changeNet.Checked;
+    apply.Visible=changeGroup.Checked || changeNet.Checked;
    };
    changeGroup.CheckedChanged+=update; changeNet.CheckedChanged+=update; fixedIp.CheckedChanged+=update;
    update(null,EventArgs.Empty);
-   tabs.Selected+=(s,e)=>{if(tabs.SelectedTab==applyTab) RefreshAdapters();};
-   p.Controls.Add(new Label{Text="Para conexiones a servidores o NAS: abre la ruta en el Explorador de archivos o usa\n‘Conectar a unidad de red’. Windows solicitará las credenciales si son necesarias.\nConsulta el informe para reinstalar programas y volver a configurar la sincronización.",AutoSize=true,Margin=new Padding(3,15,3,3)});
+
+   p.Controls.Add(new Label{Text="Solo se aplicarán los cambios que confirmes.",AutoSize=true,Margin=new Padding(3,12,3,3)});
   }
   FlowLayoutPanel Field(string title,TextBox box) { var f=new FlowLayoutPanel{AutoSize=true}; f.Controls.Add(new Label{Text=title,Width=205,Margin=new Padding(3,7,3,3)}); box.Width=370; f.Controls.Add(box); return f; }
   void Error(Exception e) { MessageBox.Show(this,e.Message,"WinTrans",MessageBoxButtons.OK,MessageBoxIcon.Warning); }
-  void ShowReport() { save.Enabled=true;
-   status.Text=(local?"Análisis local · ":"Archivo · ")+report.Equipo+" · "+report.Fecha+"\r\n"+
-    report.Red.Count+" adaptadores · "+report.Programas.Count+" programas · "+report.Conexiones.Count+" conexiones · "+report.Notas.Count+" avisos";
-   output.Text=(report.Notas.Count==0?"":"AVISOS\r\n"+String.Join("\r\n",report.Notas)+"\r\n\r\n")+Data.Text(report);
+  void Section(string name,string heading,string body){
+   var b=Button(name,(s,e)=>{
+    foreach(Control item in menu.Controls){
+     item.BackColor=item==s?blue:Color.White;
+     item.ForeColor=item==s?Color.White:blue;
+    }
+    title.Text=heading; output.Text=body; output.Select(0,0); output.ScrollToCaret();
+   });
+   b.TextAlign=ContentAlignment.MiddleLeft; b.MinimumSize=new Size(194,40);
+   menu.Controls.Add(b);
+  }
+  string Entries(List<string> items,string empty){
+   return items.Count==0?empty:String.Join("\r\n",items);
+  }
+  void ShowReport(){
+   status.Text=(local?"Análisis de ":"Informe de ")+report.Equipo+"   ·   "+report.Fecha.Replace("T"," ")+"   ·   Avisos: "+report.Notas.Count+"\r\n"+
+    (local?"Guarda el informe en un USB para consultarlo en otro PC. No se copian archivos ni permisos.":"Elige una sección para consultar los datos. Abrir el informe no restaura conexiones ni archivos.");
+   save.Text=local?"Guardar informe…":"Guardar una copia…";
+   while(menu.Controls.Count>0) menu.Controls[0].Dispose();
+   string nas=Entries(report.Conexiones,"No se detectaron conexiones de red para este usuario.");
+   string shares=Entries(report.Compartidas,"No se detectaron carpetas compartidas visibles.");
+   string desktop=String.IsNullOrWhiteSpace(report.Escritorio)?"Ruta desconocida":report.Escritorio;
+   string summary=(report.Notas.Count>0?"Hay avisos de recopilación. Consulta «Avisos» antes de continuar.\r\n\r\n":"")+
+    "NAS Y SERVIDORES\r\n"+nas+"\r\n\r\nCARPETAS QUE COMPARTE ESTE PC\r\n"+shares+
+    "\r\n\r\nESCRITORIO\r\n"+desktop+"\r\n\r\n"+report.Windows+"\r\nUsuario: "+report.Usuario+
+    "\r\n"+(report.EnDominio?"Dominio: ":"Grupo de trabajo: ")+report.GrupoODominio;
+   Section("Resumen","Resumen del equipo",summary);
+   Section("NAS y servidores","Conexiones de red",nas+"\r\n\r\nSe muestran las conexiones detectadas y las unidades guardadas del usuario. Para comprobar el acceso, abre la ruta en el Explorador de archivos.");
+   Section("Carpetas compartidas","Carpetas compartidas",shares+"\r\n\r\nCompara las rutas con la ubicación del escritorio. Las carpetas ocultas y los permisos no se incluyen.");
+   Section("Escritorio","Ubicación del escritorio",desktop+"\r\n\r\n"+report.Sincronizacion);
+   Section("Red ("+report.Red.Count+")","Adaptadores de red",Entries(report.Red.Where(n=>n!=null).Select(n=>n.Nombre+"\r\n"+DescribeNetwork(n)+"\r\n").ToList(),"Sin adaptadores detectados."));
+   Section("Programas ("+report.Programas.Count+")","Programas detectados",Entries(report.Programas,"Sin programas detectados."));
+   if(report.Notas.Count>0) Section("Avisos ("+report.Notas.Count+")","Avisos de recopilación",String.Join("\r\n\r\n",report.Notas));
+   Page(results);
+   ((Button)menu.Controls[0]).PerformClick();
    ip.Clear(); mask.Clear(); gateway.Clear(); dns.Clear(); dhcp.Checked=true; group.Text=report.EnDominio?"":report.GrupoODominio; changeNet.Checked=false;changeGroup.Checked=false; }
   void Analyze() { try { Cursor=Cursors.WaitCursor; report=Data.Collect(); local=true; ShowReport(); } catch(Exception e){Error(e);} finally {Cursor=Cursors.Default;} }
   void Open() { using(var d=new OpenFileDialog{Filter="Informe WinTrans (*.json)|*.json",Title="Abrir informe WinTrans"}) if(d.ShowDialog()==DialogResult.OK) try { report=Data.Load(d.FileName); local=false; ShowReport(); } catch(Exception e){Error(e);} }
   void Save() { if(report==null) { Error(new Exception("Primero analiza un equipo o abre un informe.")); return; } using(var d=new SaveFileDialog{Filter="Informe WinTrans (*.json)|*.json",FileName="Informe-WinTrans.json",OverwritePrompt=true}) if(d.ShowDialog()==DialogResult.OK) try { string txt=Path.ChangeExtension(d.FileName,".txt"); if(File.Exists(txt) && MessageBox.Show(this,"También se reemplazará el archivo de texto:\n"+txt+"\n¿Continuar?","Confirmar",MessageBoxButtons.YesNo)!=DialogResult.Yes)return; File.WriteAllText(d.FileName,Data.Json(report),new UTF8Encoding(false)); File.WriteAllText(txt,Data.Text(report),new UTF8Encoding(true)); MessageBox.Show(this,"Guardados:\n"+d.FileName+"\n"+txt+"\n\nEl JSON se carga en WinTrans. El TXT se puede abrir con el Bloc de notas."); } catch(Exception e){Error(e);} }
   static string DescribeNetwork(NetworkInfo n) {
-   return (n.DHCP?"DHCP":"Manual o desconocido")+" · IP: "+String.Join(", ",n.IP)+"\r\nMáscara: "+String.Join(", ",n.Mascara)+" · Puerta: "+String.Join(", ",n.PuertaEnlace)+"\r\nDNS: "+String.Join(", ",n.DNS);
+   return (n.DHCP?"DHCP":"Manual o desconocido")+" · IP: "+String.Join(", ",n.IP??new string[0])+"\r\nMáscara: "+String.Join(", ",n.Mascara??new string[0])+" · Puerta: "+String.Join(", ",n.PuertaEnlace??new string[0])+"\r\nDNS: "+String.Join(", ",n.DNS??new string[0]);
   }
   void Describe(){
    details.Text=adapters.SelectedIndex<0?"Selecciona el adaptador que quieres modificar.":DescribeNetwork(current[adapters.SelectedIndex]);
@@ -131,7 +235,7 @@ namespace WinTrans {
     }
    }
    MessageBox.Show(this,result.ToString(),"Resultado de Windows");
-  } catch(Exception e){ Error(started ? new Exception(e.Message+"\n\nPuede que algunos cambios anteriores ya se hayan aplicado. Comprueba la configuración de Windows antes de volver a intentarlo.") : e); } finally { if(started){ changeNet.Checked=changeGroup.Checked=false; RefreshAdapters(); if(local) Analyze(); } } }
+  } catch(Exception e){ Error(started ? new Exception(e.Message+"\n\nPuede que algunos cambios anteriores ya se hayan aplicado. Comprueba la configuración de Windows antes de volver a intentarlo.") : e); } finally { if(started){ changeNet.Checked=changeGroup.Checked=false; RefreshAdapters(); if(local && fromReport) Analyze(); } } }
  }
  static class Program { [STAThread] static int Main(string[] args) { if(args.Contains("--selftest")) { try { var r=Data.Collect(); string f=Path.Combine(Path.GetTempPath(),"wintrans-selftest-"+Guid.NewGuid()+".json"); try { File.WriteAllText(f,Data.Json(r),Encoding.UTF8); var read=Data.Load(f); if(String.IsNullOrWhiteSpace(read.Windows)||read.Red.Count==0||read.Programas.Count==0) throw new Exception("Inventario incompleto: "+String.Join(", ",read.Notas)); if(read.Equipo!=r.Equipo||read.Red.Count!=r.Red.Count||read.Programas.Count!=r.Programas.Count||!Data.Text(read).Contains("PROGRAMAS DETECTADOS")) throw new Exception("Los datos no coinciden."); Console.WriteLine("OK: recopilación, JSON y texto; adaptadores="+r.Red.Count+", programas="+r.Programas.Count+", avisos="+r.Notas.Count); foreach(var note in r.Notas) Console.WriteLine("Aviso: "+note); return 0; } finally { if(File.Exists(f))File.Delete(f); } } catch(Exception ex) { Console.Error.WriteLine(ex);return 1; } } Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);Application.Run(new FormMain());return 0; } }
 }

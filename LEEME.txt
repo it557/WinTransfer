@@ -9,13 +9,13 @@ ANTES DE EMPEZAR
 Haz una copia independiente de los archivos y comprueba que se puede abrir. No formatees el equipo anterior hasta verificar archivos, cuentas, programas y accesos en el nuevo. En equipos de empresa o dominio consulta al administrador. WinTrans no une equipos a dominios ni los extrae de ellos. Antes de cambiar el equipo nuevo, analízalo y guarda también su informe para tener una referencia: no existe deshacer automático.
 
 ORDENADOR ORIGINAL
-1. Abre WinTrans.exe y pulsa «Analizar equipo».
-2. Pulsa «Guardar JSON y TXT» y elige una ubicación, por ejemplo el USB. Se guardarán dos archivos: JSON y TXT. El JSON se abre en WinTrans; el TXT se lee con Bloc de notas.
-3. Revisa los avisos al final del informe. Algunas conexiones, aplicaciones y servicios pueden no detectarse. La lista no incluye necesariamente aplicaciones de Microsoft Store ni software portable. Las conexiones detectadas dependen del usuario y del estado de la red.
+1. Abre WinTrans.exe y pulsa «Analizar este equipo».
+2. Pulsa «Guardar informe…» y elige una ubicación, por ejemplo el USB. Se guardarán dos archivos: JSON y TXT. El JSON se abre en WinTrans; el TXT se lee con Bloc de notas.
+3. Si aparecen avisos, selecciona «Avisos» en el menú lateral. Algunas conexiones, aplicaciones y servicios pueden no detectarse. La lista no incluye necesariamente aplicaciones de Microsoft Store ni software portable. Las conexiones detectadas dependen del usuario y del estado de la red.
 
 ORDENADOR NUEVO
-1. Abre WinTrans y carga el JSON del USB con «Abrir informe JSON». Consulta la información en la primera pestaña. Leer y analizar no modifica la configuración.
-2. En la segunda pestaña puedes seleccionar el adaptador y marcar los cambios que necesites. Para aplicarlos, cierra la aplicación y ábrela con clic derecho > Ejecutar como administrador. Puedes configurar este equipo sin cargar un JSON.
+1. Abre WinTrans y carga el JSON del USB con «Abrir un informe guardado». Consulta la información en el resumen y el menú lateral. Leer y analizar no modifica la configuración.
+2. En «Configurar este equipo» puedes seleccionar el adaptador y marcar los cambios que necesites. Para aplicarlos, cierra la aplicación y ábrela con clic derecho > Ejecutar como administrador. Puedes configurar este equipo sin cargar un JSON.
 3. Si eliges DHCP se solicitan IP y DNS automáticos. Para IPv4 fija, introduce una dirección distinta disponible, la máscara, la puerta de enlace si corresponde y al menos un DNS. Pregunta al administrador de red si no conoces estos valores. El programa no comprueba si la IP está libre. No copies la dirección anterior sin verificarla.
 4. Para aplicar el grupo de trabajo, marca la opción y comprueba el nombre. Será necesario reiniciar. Esta opción no sirve para trasladar un dominio.
 5. Pulsa «Revisar cambios…», lee el resumen y confirma solo si los datos son correctos. La red puede interrumpirse. Los pasos se aplican por separado y un fallo puede dejar cambios parciales; comprueba la configuración de Windows. La aplicación no modifica IPv6.

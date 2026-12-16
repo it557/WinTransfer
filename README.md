@@ -17,21 +17,21 @@ Windows 10 u 11 de escritorio. Al abrir WinTrans.exe se comprueba .NET Framework
 
 ## Descarga y configuración directa
 
-Descargas suspendidas. Microsoft Defender detectó Trojan:Win32/Wacatac.B!ml en la versión v1.0.1-1. No ejecutes los binarios hasta completar la revisión.
+[Descargar WinTrans.exe](https://github.com/it557/WinTransfer/releases/latest/download/WinTrans.exe). Evita la versión antigua v1.0.1-1 por una alerta de Microsoft Defender.
 
 Para configurar el propio PC, abre WinTrans como administrador y entra en **Configurar este equipo** sin cargar ningún archivo. Marca solo lo que quieras cambiar. Selecciona el adaptador local y compara los valores actuales con los nuevos en **Revisar cambios…**. Tras confirmar, comprueba el resultado que devuelve Windows. Con DHCP puede tardar en llegar la concesión. Verifica los DNS automáticos y la conectividad por separado.
 
 ## Publicaciones
 
-Cada push compila y prueba el proyecto en GitHub Actions. Mientras se investiga la alerta, solo se crean borradores sin adjuntar ejecutables.
+Cada push compila y prueba el proyecto en GitHub Actions. Actions prepara un borrador. El ejecutable se verifica y se publica manualmente.
 
 ## Uso
 
 Antes de comenzar, haz una copia independiente de tus archivos y comprueba que puedes abrirla. Conserva el ordenador antiguo hasta verificar los datos y accesos en el nuevo.
 
-1. En el ordenador original, abre `WinTrans.exe` y pulsa **Analizar equipo**.
-2. Pulsa **Guardar JSON y TXT** y guarda los archivos JSON y TXT en un USB. Protege el informe: contiene información del usuario y de la red.
-3. En el ordenador nuevo, abre el mismo `WinTrans.exe`, pulsa **Abrir informe JSON** y selecciona el archivo del USB. Consulta el informe y la lista de programas que necesites reinstalar.
+1. En el ordenador original, abre `WinTrans.exe` y pulsa **Analizar este equipo**.
+2. Pulsa **Guardar informe…** y guarda los archivos JSON y TXT en un USB. Protege el informe: contiene información del usuario y de la red.
+3. En el ordenador nuevo, abre el mismo `WinTrans.exe`, pulsa **Abrir un informe guardado** y selecciona el archivo del USB. Consulta el informe y la lista de programas que necesites reinstalar.
 4. Antes de cambiar la configuración del nuevo equipo, puedes analizarlo y guardar un informe propio para disponer de una referencia. WinTrans no tiene una función de deshacer automático.
 5. Si necesitas aplicar cambios, abre WinTrans con **Ejecutar como administrador**, entra en **Configurar este equipo**. Selecciona las opciones, revisa el resumen y confirma.
 6. Para recuperar un acceso a un servidor o NAS, utiliza la ruta del informe en el Explorador de archivos o la opción de Windows **Conectar a unidad de red**. Windows o el servicio solicitará credenciales si son necesarias.

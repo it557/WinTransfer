@@ -1,4 +1,4 @@
-# WinTrans
+﻿# WinTrans
 
 WinTrans es una aplicación de escritorio en español para documentar la configuración de un ordenador Windows y ayudar a preparar otro antes de formatear el equipo original. El mismo `WinTrans.exe` sirve para analizar el ordenador antiguo y para abrir el informe en el nuevo.
 
@@ -13,17 +13,27 @@ WinTrans es una aplicación de escritorio en español para documentar la configu
 
 ## Requisitos
 
-Windows con .NET Framework 4.x; se recomienda la versión 4.8. No es necesario instalar herramientas de desarrollo para ejecutar el programa. Se necesitan permisos de administrador para aplicar cambios de red o del grupo de trabajo; cambiar este último requiere reiniciar.
+Windows 10 u 11 de escritorio. Al abrir WinTrans.exe se comprueba .NET Framework 4.8 o superior. Si falta, se pide permiso para descargar el instalador de Microsoft mediante Windows PowerShell, comprobar su hash SHA-256 y su firma e instalarlo con permisos de administrador. Si Windows pide reiniciar, vuelve a abrir WinTrans después. Sin Internet, instala primero el Runtime desde https://dotnet.microsoft.com/download/dotnet-framework/net48 con el instalador sin conexión. Si ya está instalado, el inicio funciona sin Internet. Las políticas que impiden ejecutar programas en la carpeta temporal pueden bloquear el inicio. No es necesario instalar herramientas de desarrollo para ejecutar el programa. Se necesitan permisos de administrador para aplicar cambios de red o del grupo de trabajo; cambiar este último requiere reiniciar.
+
+## Descarga y configuración directa
+
+[Descargar WinTrans.exe](https://github.com/it557/WinTransfer/releases/latest/download/WinTrans.exe) tras la primera publicación en main.
+
+Para configurar el propio PC, abre WinTrans como administrador y entra en **Configurar este equipo** sin cargar ningún archivo. Marca solo lo que quieras cambiar. Selecciona el adaptador local y compara los valores actuales con los nuevos en **Revisar cambios…**. Tras confirmar, comprueba el resultado que devuelve Windows. Con DHCP puede tardar en llegar la concesión. Verifica los DNS automáticos y la conectividad por separado.
+
+## Publicaciones
+
+Cada push a una rama ejecuta GitHub Actions en Windows. Si la compilación y la prueba de inventario y lectura del JSON terminan correctamente, se adjunta WinTrans.exe al release. La rama main publica la versión estable y las demás generan versiones preliminares. La prueba no cambia la configuración.
 
 ## Uso
 
 Antes de comenzar, haz una copia independiente de tus archivos y comprueba que puedes abrirla. Conserva el ordenador antiguo hasta verificar los datos y accesos en el nuevo.
 
 1. En el ordenador original, abre `WinTrans.exe` y pulsa **Analizar equipo**.
-2. Pulsa **Guardar informe** y guarda los archivos JSON y TXT en un USB. Protege el informe: contiene información del usuario y de la red.
+2. Pulsa **Guardar JSON y TXT** y guarda los archivos JSON y TXT en un USB. Protege el informe: contiene información del usuario y de la red.
 3. En el ordenador nuevo, abre el mismo `WinTrans.exe`, pulsa **Abrir informe JSON** y selecciona el archivo del USB. Consulta el informe y la lista de programas que necesites reinstalar.
 4. Antes de cambiar la configuración del nuevo equipo, puedes analizarlo y guardar un informe propio para disponer de una referencia. WinTrans no tiene una función de deshacer automático.
-5. Si necesitas aplicar cambios, abre WinTrans con **Ejecutar como administrador**, vuelve a cargar el informe y entra en **Preparar equipo nuevo**. Selecciona las opciones, revisa el resumen y confirma.
+5. Si necesitas aplicar cambios, abre WinTrans con **Ejecutar como administrador**, entra en **Configurar este equipo**. Selecciona las opciones, revisa el resumen y confirma.
 6. Para recuperar un acceso a un servidor o NAS, utiliza la ruta del informe en el Explorador de archivos o la opción de Windows **Conectar a unidad de red**. Windows o el servicio solicitará credenciales si son necesarias.
 7. Instala los programas desde sus fuentes originales, inicia sesión en los servicios y comprueba la sincronización del escritorio y los archivos.
 
@@ -39,10 +49,10 @@ Se han comprobado la recopilación y la lectura de un informe en el equipo de de
 
 ## Código fuente
 
-El código está en `WinTrans.cs`. Para compilarlo desde PowerShell en un equipo que disponga del compilador de .NET Framework:
+Para compilar el lanzador y la aplicación en Windows x64 necesitas .NET Framework 4.8 y NSIS 3.13. Ejecuta en PowerShell desde el repositorio
 
 ```powershell
-& C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /target:winexe /platform:anycpu /out:WinTrans.exe /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Management.dll /reference:System.Web.Extensions.dll WinTrans.cs
+.\build.ps1
 ```
 
-Consulta [LEEME.txt](LEEME.txt) para obtener las instrucciones incluidas con el programa.
+El script compila WinTrans.cs, empaqueta la aplicación con Launcher.nsi y ejecuta WinTrans.exe --selftest. Esta prueba solo lee el inventario y comprueba el informe. Si falta .NET devuelve un error sin instalar nada.

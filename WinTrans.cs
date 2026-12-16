@@ -13,7 +13,7 @@ using Microsoft.Win32;
 
 namespace WinTrans {
  public class NetworkInfo { public string Nombre {get;set;} public string Id {get;set;} public uint Indice {get;set;} public bool DHCP {get;set;} public string[] IP {get;set;} public string[] Mascara {get;set;} public string[] PuertaEnlace {get;set;} public string[] DNS {get;set;} }
- public class Report { public int Version {get;set;} public string Fecha {get;set;} public string Equipo {get;set;} public string Usuario {get;set;} public string Windows {get;set;} public string GrupoODominio {get;set;} public bool EnDominio {get;set;} public string Escritorio {get;set;} public string Sincronizacion {get;set;} public List<NetworkInfo> Red {get;set;} public List<string> Programas {get;set;} public List<string> Compartidas {get;set;} public List<string> Conexiones {get;set;} public List<string> Notas {get;set;} }
+ public class Report { public List<Resource> Resources {get;set;} public bool DesktopMoved {get;set;} public int Version {get;set;} public string Fecha {get;set;} public string Equipo {get;set;} public string Usuario {get;set;} public string Windows {get;set;} public string GrupoODominio {get;set;} public bool EnDominio {get;set;} public string Escritorio {get;set;} public string Sincronizacion {get;set;} public List<NetworkInfo> Red {get;set;} public List<string> Programas {get;set;} public List<string> Compartidas {get;set;} public List<string> Conexiones {get;set;} public List<string> Notas {get;set;} }
  static class Data {
   static JavaScriptSerializer js = new JavaScriptSerializer { MaxJsonLength = 20000000, RecursionLimit = 50 };
   static string S(object v) { return v == null ? "" : Convert.ToString(v); }
@@ -21,31 +21,40 @@ namespace WinTrans {
   static IEnumerable<ManagementObject> Query(string q) { using(var search = new ManagementObjectSearcher(q)) using(var results = search.Get()) { var list = new List<ManagementObject>(); foreach(ManagementObject x in results) list.Add(x); return list; } }
   public static List<NetworkInfo> Networks() { var list = new List<NetworkInfo>(); foreach(var x in Query("SELECT Index,SettingID,Description,IPEnabled,DHCPEnabled,IPAddress,IPSubnet,DefaultIPGateway,DNSServerSearchOrder FROM Win32_NetworkAdapterConfiguration WHERE IPEnabled=True")) { list.Add(new NetworkInfo { Id=S(x["SettingID"]), Nombre=S(x["Description"]), Indice=Convert.ToUInt32(x["Index"]), DHCP=x["DHCPEnabled"] != null && Convert.ToBoolean(x["DHCPEnabled"]), IP=A(x["IPAddress"]), Mascara=A(x["IPSubnet"]), PuertaEnlace=A(x["DefaultIPGateway"]), DNS=A(x["DNSServerSearchOrder"]) }); } return list; }
   public static Report Collect() {
-   var r=new Report { Version=1, Fecha=DateTime.Now.ToString("s"), Equipo=Environment.MachineName, Usuario=Environment.UserName, Escritorio=Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), Red=new List<NetworkInfo>(), Programas=new List<string>(), Compartidas=new List<string>(), Conexiones=new List<string>(), Notas=new List<string>() };
+   var r=new Report { Version=1, Resources=new List<Resource>(), Fecha=DateTime.Now.ToString("s"), Equipo=Environment.MachineName, Usuario=Environment.UserName, Escritorio=Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), Red=new List<NetworkInfo>(), Programas=new List<string>(), Compartidas=new List<string>(), Conexiones=new List<string>(), Notas=new List<string>() };
    try { foreach(var x in Query("SELECT Caption,Version,OSArchitecture FROM Win32_OperatingSystem")) r.Windows=S(x["Caption"])+" ("+S(x["Version"])+", "+S(x["OSArchitecture"])+")"; } catch(Exception e) { r.Notas.Add("Windows: "+e.Message); }
    try { foreach(var x in Query("SELECT Domain,PartOfDomain FROM Win32_ComputerSystem")) { r.GrupoODominio=S(x["Domain"]); r.EnDominio=Convert.ToBoolean(x["PartOfDomain"]); } } catch(Exception e) { r.Notas.Add("Grupo o dominio: "+e.Message); }
    try { r.Red=Networks(); } catch(Exception e) { r.Notas.Add("Red: "+e.Message); }
    foreach(var view in new[]{RegistryView.Registry64,RegistryView.Registry32}) try { using(var root=RegistryKey.OpenBaseKey(RegistryHive.LocalMachine,view)) ReadPrograms(root,r.Programas); } catch(Exception e) { r.Notas.Add("Programas ("+view+"): "+e.Message); }
    try { using(var root=RegistryKey.OpenBaseKey(RegistryHive.CurrentUser,RegistryView.Default)) ReadPrograms(root,r.Programas); } catch(Exception e) { r.Notas.Add("Programas del usuario: "+e.Message); }
    r.Programas=r.Programas.Distinct(StringComparer.CurrentCultureIgnoreCase).OrderBy(x=>x).ToList();
-   try { foreach(var x in Query("SELECT Name,Path,Description FROM Win32_Share")) { string n=S(x["Name"]); if(!n.EndsWith("$")) r.Compartidas.Add(n+" → "+S(x["Path"])); } } catch(Exception e) { r.Notas.Add("Carpetas compartidas: "+e.Message); }
-   try { foreach(var x in Query("SELECT LocalName,RemoteName,ConnectionState FROM Win32_NetworkConnection")) { string remote=S(x["RemoteName"]); if(remote.StartsWith(@"\\")) r.Conexiones.Add(S(x["LocalName"])+" → "+remote+" ("+S(x["ConnectionState"])+")"); } } catch(Exception e) { r.Notas.Add("Conexiones: "+e.Message); }
-   try { using(var key=Registry.CurrentUser.OpenSubKey(@"Network")) if(key!=null) foreach(string letter in key.GetSubKeyNames()) using(var drive=key.OpenSubKey(letter)) { string path=S(drive.GetValue("RemotePath")); if(path.StartsWith(@"\\")) r.Conexiones.Add(letter+": → "+path+" (unidad guardada)"); } } catch(Exception e) { r.Notas.Add("Unidades guardadas: "+e.Message); }
+   try { foreach(var x in Query("SELECT Name,Path,Description FROM Win32_Share WHERE Type=0")) { string n=S(x["Name"]); if(!n.EndsWith("$")) { r.Compartidas.Add(n+" → "+S(x["Path"])); Migration.Folder(r,n,S(x["Path"])); } } } catch(Exception e) { r.Notas.Add("Carpetas compartidas: "+e.Message); }
+   try { foreach(var x in Query("SELECT LocalName,RemoteName,ConnectionState FROM Win32_NetworkConnection")) { string remote=S(x["RemoteName"]); if(remote.StartsWith(@"\\")) { Migration.Connection(r,S(x["LocalName"]),remote); r.Conexiones.Add(S(x["LocalName"])+" → "+remote+" ("+S(x["ConnectionState"])+")"); } } } catch(Exception e) { r.Notas.Add("Conexiones: "+e.Message); }
+   try { using(var key=Registry.CurrentUser.OpenSubKey(@"Network")) if(key!=null) foreach(string letter in key.GetSubKeyNames()) using(var drive=key.OpenSubKey(letter)) { string path=S(drive.GetValue("RemotePath")); if(path.StartsWith(@"\\")) { Migration.Connection(r,letter+":",path); r.Conexiones.Add(letter+": → "+path+" (unidad guardada)"); } } } catch(Exception e) { r.Notas.Add("Unidades guardadas: "+e.Message); }
    r.Conexiones=r.Conexiones.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+   Migration.Printers(r);
+   r.DesktopMoved=!String.IsNullOrEmpty(r.Escritorio)&&!String.Equals(r.Escritorio,Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),"Desktop"),StringComparison.OrdinalIgnoreCase);
    string one=Environment.GetEnvironmentVariable("OneDrive"); r.Sincronizacion=String.IsNullOrEmpty(one)?"No se ha detectado una carpeta OneDrive mediante el entorno. Esto no descarta otros servicios ni la copia de seguridad de OneDrive.":"Carpeta OneDrive detectada: "+one+". "+(r.Escritorio.StartsWith(one.TrimEnd('\\')+"\\",StringComparison.OrdinalIgnoreCase)?"La ruta del escritorio está dentro de OneDrive.":"El escritorio no está dentro de esta ruta detectada.")+" Comprueba el estado de sincronización en la aplicación del servicio.";
    return r;
   }
+  public static List<string> Programs(){
+   var list=new List<string>();
+   foreach(var view in new[]{RegistryView.Registry64,RegistryView.Registry32})
+    using(var root=RegistryKey.OpenBaseKey(RegistryHive.LocalMachine,view)) ReadPrograms(root,list);
+   using(var root=RegistryKey.OpenBaseKey(RegistryHive.CurrentUser,RegistryView.Default)) ReadPrograms(root,list);
+   return list;
+  }
   static void ReadPrograms(RegistryKey root,List<string> list) { using(var key=root.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall")) { if(key==null)return; foreach(string n in key.GetSubKeyNames()) try { using(var p=key.OpenSubKey(n)) { if(p==null) continue; string name=S(p.GetValue("DisplayName")); if(String.IsNullOrWhiteSpace(name) || S(p.GetValue("SystemComponent"))=="1") continue; string ver=S(p.GetValue("DisplayVersion")); list.Add(name+(ver==""?"":" — "+ver)); } } catch {} } }
   public static string Json(Report r) { return js.Serialize(r); }
-  public static Report Load(string file) { if(new FileInfo(file).Length>20000000) throw new Exception("El archivo es demasiado grande."); var r=js.Deserialize<Report>(File.ReadAllText(file,Encoding.UTF8)); if(r==null || r.Version!=1 || r.Red==null || r.Programas==null || r.Compartidas==null || r.Conexiones==null || r.Notas==null) throw new Exception("Informe no válido o versión no compatible."); return r; }
+  public static Report Load(string file) { if(new FileInfo(file).Length>20000000) throw new Exception("El archivo es demasiado grande."); var r=js.Deserialize<Report>(File.ReadAllText(file,Encoding.UTF8)); if(r==null || r.Version!=1 || r.Red==null || r.Programas==null || r.Compartidas==null || r.Conexiones==null || r.Notas==null) throw new Exception("Informe no válido o versión no compatible."); Migration.Legacy(r); if(r.Resources.Any(x=>x==null||x.Kind==null)) throw new Exception("Recursos no válidos."); return r; }
   static string Join(string[] v) { return v==null?"":String.Join(", ",v); }
-  public static string Text(Report r) { var b=new StringBuilder(); b.AppendLine("WINTRANS — INFORME DE MIGRACIÓN\r\nFecha: "+r.Fecha+"\r\nEquipo: "+r.Equipo+"\r\nUsuario: "+r.Usuario+"\r\nWindows: "+r.Windows+"\r\n"+(r.EnDominio?"Dominio: ":"Grupo de trabajo: ")+r.GrupoODominio+"\r\nEscritorio: "+r.Escritorio+"\r\nSincronización: "+r.Sincronizacion); b.AppendLine("\r\nADAPTADORES DE RED"); foreach(var n in r.Red) { if(n==null) continue; b.AppendLine("\r\n"+n.Nombre+" — "+(n.DHCP?"DHCP":"Configuración manual o no determinada")+"\r\n  IP: "+Join(n.IP)+"\r\n  Máscara: "+Join(n.Mascara)+"\r\n  Puerta de enlace: "+Join(n.PuertaEnlace)+"\r\n  DNS: "+Join(n.DNS)); } b.AppendLine("\r\nPROGRAMAS DETECTADOS\r\n"+String.Join("\r\n",r.Programas.ToArray())); b.AppendLine("\r\nCARPETAS COMPARTIDAS EN EL EQUIPO ORIGINAL\r\n"+String.Join("\r\n",r.Compartidas.ToArray())); b.AppendLine("\r\nCONEXIONES Y UNIDADES DE RED DETECTADAS\r\n"+String.Join("\r\n",r.Conexiones.ToArray())); b.AppendLine("\r\nAVISOS DE RECOPILACIÓN\r\n"+String.Join("\r\n",r.Notas.ToArray())); b.AppendLine("\r\nPENDIENTE: revisa archivos y copias de seguridad; instala los programas de nuevo; inicia sesión en los servicios y comprueba su sincronización; vuelve a crear recursos compartidos y permisos. Las conexiones pueden requerir credenciales y acceso a la red. No se copian archivos, cuentas, contraseñas, claves ni permisos."); return b.ToString(); }
+  public static string Text(Report r) { var b=new StringBuilder(); b.AppendLine("WINTRANS — INFORME DE MIGRACIÓN\r\nFecha: "+r.Fecha+"\r\nEquipo: "+r.Equipo+"\r\nUsuario: "+r.Usuario+"\r\nWindows: "+r.Windows+"\r\n"+(r.EnDominio?"Dominio: ":"Grupo de trabajo: ")+r.GrupoODominio+"\r\nEscritorio: "+Migration.Desktop(r)+"\r\nSincronización: "+r.Sincronizacion); b.AppendLine("\r\nADAPTADORES DE RED"); foreach(var n in r.Red) { if(n==null) continue; b.AppendLine("\r\n"+n.Nombre+" — "+(n.DHCP?"DHCP":"Configuración manual o no determinada")+"\r\n  IP: "+Join(n.IP)+"\r\n  Máscara: "+Join(n.Mascara)+"\r\n  Puerta de enlace: "+Join(n.PuertaEnlace)+"\r\n  DNS: "+Join(n.DNS)); } b.AppendLine("\r\nIMPRESORAS DE RED\r\n"+Migration.PrinterText(r)); b.AppendLine("\r\nPROGRAMAS DETECTADOS\r\n"+String.Join("\r\n",r.Programas.ToArray())); b.AppendLine("\r\nCARPETAS COMPARTIDAS EN EL EQUIPO ORIGINAL\r\n"+String.Join("\r\n",r.Compartidas.ToArray())); b.AppendLine("\r\nCONEXIONES Y UNIDADES DE RED DETECTADAS\r\n"+String.Join("\r\n",r.Conexiones.ToArray())); b.AppendLine("\r\nAVISOS DE RECOPILACIÓN\r\n"+String.Join("\r\n",r.Notas.ToArray())); b.AppendLine("\r\nPENDIENTE: revisa archivos y copias de seguridad; instala los programas de nuevo; inicia sesión en los servicios y comprueba su sincronización; revisa las tareas de restauración. Las conexiones pueden requerir credenciales y acceso a la red. No se copian archivos, cuentas, contraseñas, claves ni permisos NTFS."); return b.ToString(); }
   public static bool Admin() { using(var id=WindowsIdentity.GetCurrent()) return new WindowsPrincipal(id).IsInRole(WindowsBuiltInRole.Administrator); }
   public static string Invoke(uint index,string method, string[] first, string[] second) { using(var obj=new ManagementObject("Win32_NetworkAdapterConfiguration.Index="+index)) using(var input=obj.GetMethodParameters(method)) { if(method=="EnableStatic") { input["IPAddress"]=first; input["SubnetMask"]=second; } else if(method=="SetGateways") { input["DefaultIPGateway"]=first; input["GatewayCostMetric"]=first==null?null:new ushort[]{1}; } else if(method=="SetDNSServerSearchOrder") input["DNSServerSearchOrder"]=first; using(var result=obj.InvokeMethod(method,input,null)) { uint code=Convert.ToUInt32(result["ReturnValue"]); if(code!=0 && code!=1) throw new Exception(method+": Windows devolvió el código "+code+". Los pasos anteriores podrían haberse aplicado."); return code==1?" (Windows solicita reiniciar)":""; } } }
   public static string Workgroup(string name) { foreach(var computer in Query("SELECT * FROM Win32_ComputerSystem")) { if(Convert.ToBoolean(computer["PartOfDomain"])) throw new Exception("Este equipo pertenece a un dominio. WinTrans no lo sacará del dominio."); using(var input=computer.GetMethodParameters("JoinDomainOrWorkgroup")) { input["Name"]=name; input["FJoinOptions"]=(uint)0; using(var result=computer.InvokeMethod("JoinDomainOrWorkgroup",input,null)) { uint code=Convert.ToUInt32(result["ReturnValue"]); if(code!=0) throw new Exception("Windows devolvió el código "+code+" al cambiar el grupo de trabajo."); return "Grupo de trabajo cambiado. Reinicia Windows."; } } } throw new Exception("No se encontró la configuración del equipo."); }
  }
  class FormMain:Form {
-  Report report; Button save,apply; Label status=new Label(), details=new Label(); bool local; TextBox output=new TextBox(); ComboBox adapters=new ComboBox(); CheckBox changeNet=new CheckBox(),changeGroup=new CheckBox(); RadioButton dhcp=new RadioButton(),fixedIp=new RadioButton(); TextBox ip=new TextBox(),mask=new TextBox(),gateway=new TextBox(),dns=new TextBox(),group=new TextBox(); List<NetworkInfo> current=new List<NetworkInfo>();
+  Report report; Button save,apply,restore; Label status=new Label(), details=new Label(); bool local; TextBox output=new TextBox(); ComboBox adapters=new ComboBox(); CheckBox changeNet=new CheckBox(),changeGroup=new CheckBox(); RadioButton dhcp=new RadioButton(),fixedIp=new RadioButton(); TextBox ip=new TextBox(),mask=new TextBox(),gateway=new TextBox(),dns=new TextBox(),group=new TextBox(); List<NetworkInfo> current=new List<NetworkInfo>();
   Panel home=new Panel(), results=new Panel(), applyTab=new Panel();
   FlowLayoutPanel menu=new FlowLayoutPanel();
   Label title=new Label();
@@ -99,10 +108,10 @@ namespace WinTrans {
    home.Resize+=center; choices.SizeChanged+=center;
    choices.Controls.Add(Heading("¿Qué quieres hacer?"));
    var analyze=Primary("Analizar este equipo",(s,e)=>Analyze());
-   var open=Button("Abrir un informe guardado",(s,e)=>Open());
+   var open=Button("Abrir informe y restaurar configuración",(s,e)=>Open());
    var configure=Button("Configurar este equipo",(s,e)=>Configure());
    var hints=new[]{"Empieza aquí para ver la red, las carpetas y los programas de este PC.",
-    "Consulta el archivo JSON que guardaste en este equipo o en un USB.",
+    "Consulta el informe del PC anterior y elige qué restaurar.",
     "Cambia la IP, los DNS o el grupo de trabajo. Requiere administrador."};
    int i=0;
    foreach(var b in new[]{analyze,open,configure}){
@@ -114,7 +123,8 @@ namespace WinTrans {
    var bar=new FlowLayoutPanel{Dock=DockStyle.Top,Height=54,WrapContents=false,AutoScroll=true};
    bar.Controls.Add(Button("‹  Inicio",(s,e)=>Page(home)));
    save=Primary("Guardar informe…",(s,e)=>Save()); bar.Controls.Add(save);
-   bar.Controls.Add(Button("Configurar este equipo",(s,e)=>Configure()));
+   restore=Primary("Restaurar configuración…",(s,e)=>Migration.Show(this,report)); bar.Controls.Add(restore);
+   bar.Controls.Add(Button("IP y grupo de trabajo",(s,e)=>Configure()));
    status.Dock=DockStyle.Top; status.Height=62; status.Padding=new Padding(5,2,0,0);
    menu.Dock=DockStyle.Left; menu.Width=224; menu.AutoScroll=true;
    menu.FlowDirection=FlowDirection.TopDown; menu.WrapContents=false;
@@ -170,20 +180,23 @@ namespace WinTrans {
    return items.Count==0?empty:String.Join("\r\n",items);
   }
   void ShowReport(){
-   status.Text=(local?"Análisis de ":"Informe de ")+report.Equipo+"   ·   "+report.Fecha.Replace("T"," ")+"   ·   Avisos: "+report.Notas.Count+"\r\n"+
-    (local?"Guarda el informe en un USB para consultarlo en otro PC. No se copian archivos ni permisos.":"Elige una sección para consultar los datos. Abrir el informe no restaura conexiones ni archivos.");
+   status.Text=(local?"Análisis de ":"Informe de ")+report.Equipo+"   ·   "+(report.Fecha??"").Replace("T"," ")+"   ·   Avisos: "+report.Notas.Count+"\r\n"+
+    (local?"Guarda el informe en un USB para consultarlo en otro PC. No se copian archivos ni permisos.":"Pulsa «Restaurar configuración» para elegir qué recuperar en este PC.");
+   restore.Visible=!local;
+   save.BackColor=local?blue:Color.White; save.ForeColor=local?Color.White:blue;
    save.Text=local?"Guardar informe…":"Guardar una copia…";
    while(menu.Controls.Count>0) menu.Controls[0].Dispose();
    string nas=Entries(report.Conexiones,"No se detectaron conexiones de red para este usuario.");
    string shares=Entries(report.Compartidas,"No se detectaron carpetas compartidas visibles.");
-   string desktop=String.IsNullOrWhiteSpace(report.Escritorio)?"Ruta desconocida":report.Escritorio;
+   string desktop=Migration.Desktop(report);
    string summary=(report.Notas.Count>0?"Hay avisos de recopilación. Consulta «Avisos» antes de continuar.\r\n\r\n":"")+
     "NAS Y SERVIDORES\r\n"+nas+"\r\n\r\nCARPETAS QUE COMPARTE ESTE PC\r\n"+shares+
     "\r\n\r\nESCRITORIO\r\n"+desktop+"\r\n\r\n"+report.Windows+"\r\nUsuario: "+report.Usuario+
     "\r\n"+(report.EnDominio?"Dominio: ":"Grupo de trabajo: ")+report.GrupoODominio;
    Section("Resumen","Resumen del equipo",summary);
    Section("NAS y servidores","Conexiones de red",nas+"\r\n\r\nSe muestran las conexiones detectadas y las unidades guardadas del usuario. Para comprobar el acceso, abre la ruta en el Explorador de archivos.");
-   Section("Carpetas compartidas","Carpetas compartidas",shares+"\r\n\r\nCompara las rutas con la ubicación del escritorio. Las carpetas ocultas y los permisos no se incluyen.");
+   Section("Carpetas compartidas","Carpetas compartidas",shares+"\r\n\r\nCompara las rutas con la ubicación del escritorio. Las carpetas ocultas no se incluyen. Revisa los permisos SMB antes de confirmar.");
+   Section("Impresoras","Impresoras de red",Migration.PrinterText(report));
    Section("Escritorio","Ubicación del escritorio",desktop+"\r\n\r\n"+report.Sincronizacion);
    Section("Red ("+report.Red.Count+")","Adaptadores de red",Entries(report.Red.Where(n=>n!=null).Select(n=>n.Nombre+"\r\n"+DescribeNetwork(n)+"\r\n").ToList(),"Sin adaptadores detectados."));
    Section("Programas ("+report.Programas.Count+")","Programas detectados",Entries(report.Programas,"Sin programas detectados."));
@@ -237,5 +250,5 @@ namespace WinTrans {
    MessageBox.Show(this,result.ToString(),"Resultado de Windows");
   } catch(Exception e){ Error(started ? new Exception(e.Message+"\n\nPuede que algunos cambios anteriores ya se hayan aplicado. Comprueba la configuración de Windows antes de volver a intentarlo.") : e); } finally { if(started){ changeNet.Checked=changeGroup.Checked=false; RefreshAdapters(); if(local && fromReport) Analyze(); } } }
  }
- static class Program { [STAThread] static int Main(string[] args) { if(args.Contains("--selftest")) { try { var r=Data.Collect(); string f=Path.Combine(Path.GetTempPath(),"wintrans-selftest-"+Guid.NewGuid()+".json"); try { File.WriteAllText(f,Data.Json(r),Encoding.UTF8); var read=Data.Load(f); if(String.IsNullOrWhiteSpace(read.Windows)||read.Red.Count==0||read.Programas.Count==0) throw new Exception("Inventario incompleto: "+String.Join(", ",read.Notas)); if(read.Equipo!=r.Equipo||read.Red.Count!=r.Red.Count||read.Programas.Count!=r.Programas.Count||!Data.Text(read).Contains("PROGRAMAS DETECTADOS")) throw new Exception("Los datos no coinciden."); Console.WriteLine("OK: recopilación, JSON y texto; adaptadores="+r.Red.Count+", programas="+r.Programas.Count+", avisos="+r.Notas.Count); foreach(var note in r.Notas) Console.WriteLine("Aviso: "+note); return 0; } finally { if(File.Exists(f))File.Delete(f); } } catch(Exception ex) { Console.Error.WriteLine(ex);return 1; } } Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);Application.Run(new FormMain());return 0; } }
+ static class Program { [STAThread] static int Main(string[] args) { if(args.Contains("--selftest")) { try { Migration.Test(); var r=Data.Collect(); string f=Path.Combine(Path.GetTempPath(),"wintrans-selftest-"+Guid.NewGuid()+".json"); try { File.WriteAllText(f,Data.Json(r),Encoding.UTF8); var read=Data.Load(f); if(String.IsNullOrWhiteSpace(read.Windows)||read.Red.Count==0||read.Programas.Count==0) throw new Exception("Inventario incompleto: "+String.Join(", ",read.Notas)); if(read.Resources.Count!=r.Resources.Count||read.Equipo!=r.Equipo||read.Red.Count!=r.Red.Count||read.Programas.Count!=r.Programas.Count||!Data.Text(read).Contains("PROGRAMAS DETECTADOS")) throw new Exception("Los datos no coinciden."); Console.WriteLine("OK: recopilación, JSON y texto; adaptadores="+r.Red.Count+", programas="+r.Programas.Count+", avisos="+r.Notas.Count); foreach(var note in r.Notas) Console.WriteLine("Aviso: "+note); return 0; } finally { if(File.Exists(f))File.Delete(f); } } catch(Exception ex) { Console.Error.WriteLine(ex);return 1; } } Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);Application.Run(new FormMain());return 0; } }
 }

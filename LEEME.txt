@@ -1,6 +1,6 @@
 ﻿WINTRANS — INSTRUCCIONES
 
-WinTrans documenta un equipo y ayuda a preparar otro. No traslada archivos, programas instalados, cuentas, contraseñas, claves de producto ni permisos. No instala ni modifica controladores. El informe contiene datos de la red y del usuario: protege el USB.
+WinTrans documenta un equipo y ayuda a preparar otro. No traslada archivos, programas instalados, cuentas, contraseñas, claves de producto ni permisos NTFS. Windows puede solicitar un controlador para impresoras compartidas. El informe contiene datos de la red y del usuario: protege el USB.
 
 REQUISITOS
 Windows 10 u 11 de escritorio. Al abrir WinTrans.exe se comprueba .NET Framework 4.8 o superior. Si falta, se pide permiso para descargar el instalador de Microsoft mediante Windows PowerShell, comprobar su hash SHA-256 y su firma e instalarlo con permisos de administrador. Si Windows pide reiniciar, vuelve a abrir WinTrans después. Sin Internet, instala primero el Runtime desde https://dotnet.microsoft.com/download/dotnet-framework/net48 con el instalador sin conexión. Si ya está instalado, el inicio funciona sin Internet. Las políticas que impiden ejecutar programas en la carpeta temporal pueden bloquear el inicio. No requiere herramientas de desarrollo. Para modificar la red o el grupo de trabajo es necesario ejecutar el programa como administrador.
@@ -14,7 +14,7 @@ ORDENADOR ORIGINAL
 3. Si aparecen avisos, selecciona «Avisos» en el menú lateral. Algunas conexiones, aplicaciones y servicios pueden no detectarse. La lista no incluye necesariamente aplicaciones de Microsoft Store ni software portable. Las conexiones detectadas dependen del usuario y del estado de la red.
 
 ORDENADOR NUEVO
-1. Abre WinTrans y carga el JSON del USB con «Abrir un informe guardado». Consulta la información en el resumen y el menú lateral. Leer y analizar no modifica la configuración.
+1. Abre WinTrans y carga el JSON del USB con «Abrir informe y restaurar configuración». Consulta la información en el resumen y el menú lateral. Leer y analizar no modifica la configuración.
 2. En «Configurar este equipo» puedes seleccionar el adaptador y marcar los cambios que necesites. Para aplicarlos, cierra la aplicación y ábrela con clic derecho > Ejecutar como administrador. Puedes configurar este equipo sin cargar un JSON.
 3. Si eliges DHCP se solicitan IP y DNS automáticos. Para IPv4 fija, introduce una dirección distinta disponible, la máscara, la puerta de enlace si corresponde y al menos un DNS. Pregunta al administrador de red si no conoces estos valores. El programa no comprueba si la IP está libre. No copies la dirección anterior sin verificarla.
 4. Para aplicar el grupo de trabajo, marca la opción y comprueba el nombre. Será necesario reiniciar. Esta opción no sirve para trasladar un dominio.
@@ -22,9 +22,13 @@ ORDENADOR NUEVO
 6. Para recuperar un acceso a un servidor o NAS, abre la ruta en el Explorador de archivos o utiliza «Conectar a unidad de red» en Este equipo. Si corresponde, Windows o el servicio solicitará credenciales. Para carpetas que el equipo anterior compartía, copia primero los archivos por separado y crea de nuevo el recurso compartido y sus permisos.
 7. Instala los programas que necesites desde sus fuentes originales. Inicia sesión en OneDrive u otro servicio, revisa su configuración de copia de seguridad del escritorio y comprueba que los archivos estén sincronizados. La ubicación detectada no confirma por sí sola el estado de sincronización.
 
-COMPILAR EL CÓDIGO FUENTE (solo para desarrolladores)
-En PowerShell, desde la carpeta que contiene WinTrans.cs:
-& C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /target:winexe /platform:anycpu /out:WinTrans.exe /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Management.dll /reference:System.Web.Extensions.dll WinTrans.cs
+RESTAURAR CONFIGURACIÓN
 
-PRUEBAS Y LÍMITES
-Se han comprobado en el equipo de desarrollo la recopilación, la lectura de un informe JSON generado y el formato de texto. No se han aplicado cambios reales de IP, DNS ni grupo de trabajo, para evitar interrumpir o alterar el equipo de trabajo. Estas funciones deben validarse primero en un equipo de pruebas con acceso físico y una copia de su configuración. No es posible garantizar que ninguna migración o cambio de red cause incidencias.
+1. En el PC de origen, analiza y guarda un informe nuevo para incluir impresoras y permisos. Si faltan permisos de carpetas, haz otro análisis como administrador y conserva también el primero. Las unidades conectadas pueden variar entre sesiones.
+2. En el PC nuevo, abre «Abrir informe y restaurar configuración» y selecciona el JSON de confianza. Pulsa «Restaurar configuración», marca los recursos, elige «Revisar selección» y confirma cada uno. Comprueba los nombres de servidor antes de conectar.
+3. En sesión normal puedes conectar unidades con su letra original y agregar impresoras compartidas. Windows gestiona las credenciales. Las conexiones sin letra duran esta sesión. Las letras ocupadas se respetan.
+4. Como administrador puedes compartir una carpeta local que elijas, agregar impresoras TCP/IP RAW con el controlador ya instalado y recuperar el nombre de un equipo fuera de dominio. Antes de renombrar, desconecta el PC antiguo y comprueba que el nombre está libre. Reinicia y verifica el nuevo nombre.
+5. Copia los archivos por separado antes de compartir. Comprueba todos los permisos SMB de lectura, cambio o control total antes de aceptar. Si Windows no reconoce alguna identidad o regla, configura el recurso manualmente. Revisa los permisos NTFS y prueba el acceso desde otro PC. No se modifican los permisos NTFS ni las directivas de redirección del escritorio.
+6. Guarda las tareas pendientes antes de cerrar cada sesión. La lista incluye programas o versiones ausentes. Comprueba la página de prueba de cada impresora. Las impresoras WSD y LPR requieren revisión manual. Los cambios se aplican por separado y pueden quedar parcialmente realizados.
+
+Para compilar utiliza build.ps1 con NSIS y .NET Framework 4.8. Las operaciones de restauración requieren validación en un equipo de pruebas.

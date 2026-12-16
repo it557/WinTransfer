@@ -17,13 +17,13 @@ Windows 10 u 11 de escritorio. Al abrir WinTrans.exe se comprueba .NET Framework
 
 ## Descarga y configuración directa
 
-[Descargar WinTrans.exe](https://github.com/it557/WinTransfer/releases/latest/download/WinTrans.exe) tras la primera publicación en main.
+Descargas suspendidas. Microsoft Defender detectó Trojan:Win32/Wacatac.B!ml en la versión v1.0.1-1. No ejecutes los binarios hasta completar la revisión.
 
 Para configurar el propio PC, abre WinTrans como administrador y entra en **Configurar este equipo** sin cargar ningún archivo. Marca solo lo que quieras cambiar. Selecciona el adaptador local y compara los valores actuales con los nuevos en **Revisar cambios…**. Tras confirmar, comprueba el resultado que devuelve Windows. Con DHCP puede tardar en llegar la concesión. Verifica los DNS automáticos y la conectividad por separado.
 
 ## Publicaciones
 
-Cada push a una rama ejecuta GitHub Actions en Windows. Si la compilación y la prueba de inventario y lectura del JSON terminan correctamente, se adjunta WinTrans.exe al release. La rama main publica la versión estable y las demás generan versiones preliminares. La prueba no cambia la configuración.
+Cada push compila y prueba el proyecto en GitHub Actions. Mientras se investiga la alerta, solo se crean borradores sin adjuntar ejecutables.
 
 ## Uso
 
